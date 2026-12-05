@@ -4,6 +4,7 @@ import (
 	"log"
 
 	"github.com/ntduc6403/bookmark-management/internal/api"
+	"github.com/ntduc6403/bookmark-management/pkg/logger"
 	"github.com/ntduc6403/bookmark-management/pkg/redis"
 )
 
@@ -13,10 +14,13 @@ import (
 // @host  localhost:8080
 // @BasePath /
 func main() {
+	logger.SetLogLevel()
+	// create app config
 	cfg, err := api.NewConfig()
 	if err != nil {
 		panic(err)
 	}
+	// init redis
 	client, err := redis.NewClient("")
 	if err != nil {
 		log.Fatal(err)

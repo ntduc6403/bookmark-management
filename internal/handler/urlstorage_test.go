@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/ntduc6403/bookmark-management/internal/service"
 	"github.com/ntduc6403/bookmark-management/internal/service/mocks"
 	"github.com/stretchr/testify/assert"
 )
@@ -108,6 +109,68 @@ func TestShortenURLHandler(t *testing.T) {
 			assert.Equal(t, tc.expectedResponse, rec.Body.String())
 
 			mockSvc.AssertExpectations(t)
+		})
+	}
+}
+
+func TestRedirect(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		name             string
+		setupRequest     func(c *gin.Context)
+		setupMockService func(ctx context.Context) *mocks.ShortenUrl
+		expectedStatus   int
+		expectedUrl      string
+	}{
+		{
+
+			name: "Successful",
+			setupRequest: func(ctx *gin.Context) {
+
+				ctx.Request = httptest.NewRequest(http.MethodGet, "/link/redirect/1234567", nil)
+				ctx.Params = gin.Params{{Key: "code", Value: "1234567"}}
+			},
+			setupMockService: func(ctx context.Context) *mocks.ShortenUrl {
+				mockService := &mocks.ShortenUrl{}
+				mockService.On("GetURL", ctx, "1234567").Return("https://google.com", nil)
+
+				return mockService
+			},
+			expectedStatus: http.StatusFound,
+			expectedUrl:    "https://google.com",
+		},
+		{
+
+			name: "Url not found",
+			setupRequest: func(ctx *gin.Context) {
+
+				ctx.Request = httptest.NewRequest(http.MethodGet, "/link/redirect/1234567", nil)
+				ctx.Params = gin.Params{{Key: "code", Value: "1234567"}}
+			},
+			setupMockService: func(ctx context.Context) *mocks.ShortenUrl {
+				mockService := &mocks.ShortenUrl{}
+				mockService.On("GetURL", ctx, "1234567").Return("", service.UrlNotFound)
+
+				return mockService
+			},
+			expectedStatus: http.StatusBadRequest,
+			expectedUrl:    "",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			rec := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(rec)
+			tc.setupRequest(ctx)
+			mockSvc := tc.setupMockService(ctx)
+			testHandler := NewShortenURLHandler(mockSvc)
+			testHandler.Redirect(ctx)
+
+			assert.Equal(t, tc.expectedStatus, rec.Code)
+			assert.Equal(t, tc.expectedUrl, rec.Header().Get("Location"))
+
 		})
 	}
 }

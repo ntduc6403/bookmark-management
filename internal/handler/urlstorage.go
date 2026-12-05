@@ -1,10 +1,12 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/ntduc6403/bookmark-management/internal/service"
+	"github.com/rs/zerolog/log"
 )
 
 type ShortenURLRequest struct {
@@ -16,13 +18,16 @@ type ShortenURLResponse struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 }
-
-type ShortenURLHandler struct {
+type ShortenURL interface {
+	Shorten(c *gin.Context)
+	Redirect(c *gin.Context)
+}
+type shortenURLHandler struct {
 	service service.ShortenUrl
 }
 
-func NewShortenURLHandler(svc service.ShortenUrl) *ShortenURLHandler {
-	return &ShortenURLHandler{
+func NewShortenURLHandler(svc service.ShortenUrl) ShortenURL {
+	return &shortenURLHandler{
 		service: svc,
 	}
 }
@@ -38,7 +43,7 @@ func NewShortenURLHandler(svc service.ShortenUrl) *ShortenURLHandler {
 // @Failure 400 {object} map[string]string
 // @Failure 500 {object} map[string]string
 // @Router /v1/links/shorten [post]
-func (h *ShortenURLHandler) Shorten(c *gin.Context) {
+func (h *shortenURLHandler) Shorten(c *gin.Context) {
 	var req ShortenURLRequest
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -60,8 +65,10 @@ func (h *ShortenURLHandler) Shorten(c *gin.Context) {
 		req.ExpTime,
 	)
 	if err != nil {
+		log.Error().Err(err).Str("from", "handler.shorten.Shorten").Msg("failed to shorten url")
+
 		c.JSON(http.StatusInternalServerError, gin.H{
-			"message": "Failed to shorten URL",
+			"error": "Internal Server Error",
 		})
 		return
 	}
@@ -70,4 +77,38 @@ func (h *ShortenURLHandler) Shorten(c *gin.Context) {
 		Code:    code,
 		Message: "Shorten URL generated successfully!",
 	})
+}
+
+// @Summary      Redirect to original URL
+// @Description  Redirect user to the original long URL using the shortened code
+// @Tags         Links
+// @Accept json
+// @Produce json
+// @Param code path string true "Shorten code"
+// @Success 302
+// @Router       /v1/links/redirect/{code} [get]
+func (h *shortenURLHandler) Redirect(c *gin.Context) {
+	code := c.Param("code")
+
+	if code == "" {
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "code is required"})
+
+	}
+	url, err := h.service.GetURL(c, code)
+
+	if err != nil {
+		if errors.Is(err, service.UrlNotFound) {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "url not found",
+			})
+			return
+		}
+
+		log.Error().Err(err).Str("from", "handler.shorten.Redirect").Msg("failed to get url from code")
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"message": "Internal Server Error",
+		})
+		return
+	}
+	c.Redirect(http.StatusFound, url)
 }

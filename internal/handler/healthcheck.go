@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/ntduc6403/bookmark-management/internal/service"
+	"github.com/rs/zerolog/log"
 )
 
 // HealthCheckResponse represents the response structure for the health check endpoint.
@@ -42,6 +43,7 @@ func (h *healthCheckHandler) HealthCheck(c *gin.Context) {
 
 	err := h.HealthCheckService.CheckRedis(c)
 	if err != nil {
+		log.Error().Err(err).Str("from", "handler.healthCheck.healthCheck").Msg("failed to connect redis")
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"message": "Internal Server Error",
 		})

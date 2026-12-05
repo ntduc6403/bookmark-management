@@ -9,7 +9,6 @@ import (
 	"github.com/ntduc6403/bookmark-management/internal/repository/mocks"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
-
 )
 
 func TestShortenUrl(t *testing.T) {
@@ -56,7 +55,7 @@ func TestShortenUrl(t *testing.T) {
 			},
 			setupMock: func(ctx context.Context) *mocks.URLStorage {
 				repo := mocks.NewURLStorage(t)
-				repo.On("GetURL",ctx, "XyZ987w").Return("", redis.Nil)
+				repo.On("GetURL", ctx, "XyZ987w").Return("", redis.Nil)
 				repo.On("StoreURL", ctx, "XyZ987w", targetURL, 3600*time.Second).Return(nil)
 				return repo
 			},
@@ -125,7 +124,7 @@ func TestShortenUrl(t *testing.T) {
 			setupMock: func(ctx context.Context) *mocks.URLStorage {
 				repo := mocks.NewURLStorage(t)
 				repo.On("GetURL", ctx, "SaveErr").Return("", redis.Nil)
-				repo.On("StoreURL",ctx, "SaveErr", targetURL, defaultURLExp).Return(dbErr)
+				repo.On("StoreURL", ctx, "SaveErr", targetURL, defaultURLExp).Return(dbErr)
 
 				return repo
 			},
@@ -153,6 +152,55 @@ func TestShortenUrl(t *testing.T) {
 				assert.NoError(t, gotErr)
 			}
 			assert.Equal(t, tc.wantCode, gotCode)
+		})
+	}
+}
+
+func TestGetURL(t *testing.T) {
+	t.Parallel()
+	testcases := []struct {
+		name        string
+		code        string
+		setupMock   func(ctx context.Context) *mocks.URLStorage
+		expectedUrl string
+
+		expectedErr error
+	}{
+
+		{
+			name: "success ",
+			code: "1234567",
+			setupMock: func(ctx context.Context) *mocks.URLStorage {
+				repo := mocks.NewURLStorage(t)
+				repo.On("GetURL", ctx, "1234567").Return("https://example.com.com", nil)
+				return repo
+			},
+			expectedUrl: "https://example.com.com",
+			expectedErr: nil,
+		},
+		{
+			name: "not found",
+			code: "notfound",
+			setupMock: func(ctx context.Context) *mocks.URLStorage {
+				repo := mocks.NewURLStorage(t)
+				repo.On("GetURL", ctx, "notfound").Return("", redis.Nil)
+				return repo
+			},
+			expectedUrl: "",
+			expectedErr: UrlNotFound,
+		},
+	}
+	for _, tc := range testcases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+
+			mockRepo := tc.setupMock(ctx)
+			svc := NewShortenUrl(mockRepo)
+			url, err := svc.GetURL(ctx, tc.code)
+			assert.Equal(t, tc.expectedUrl, url)
+			assert.Equal(t, tc.expectedErr, err)
+
 		})
 	}
 }

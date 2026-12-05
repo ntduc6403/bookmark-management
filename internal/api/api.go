@@ -62,7 +62,7 @@ func (e *engine) InitRoutes() {
 
 	e.app.GET("/health-check", healthCheckHandler.HealthCheck)
 
-	// Shorten URL
+	// URL
 	urlRepo := repository.NewURLStorage(e.redisClient)
 	shortenURLSvc := service.NewShortenUrl(urlRepo)
 	shortenURLHandler := handler.NewShortenURLHandler(shortenURLSvc)
@@ -72,9 +72,9 @@ func (e *engine) InitRoutes() {
 		links := v1.Group("/links")
 		{
 			links.POST("/shorten", shortenURLHandler.Shorten)
+			links.GET("/redirect/:code", shortenURLHandler.Redirect)
 		}
 	}
-
 	// Swagger
 	e.app.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 

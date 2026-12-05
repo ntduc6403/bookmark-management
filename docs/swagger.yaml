@@ -50,6 +50,25 @@ paths:
       summary: HealthCheck endpoint
       tags:
       - HealthCheck
+  /v1/links/redirect/{code}:
+    get:
+      consumes:
+      - application/json
+      description: Redirect user to the original long URL using the shortened code
+      parameters:
+      - description: Shorten code
+        in: path
+        name: code
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "302":
+          description: Found
+      summary: Redirect to original URL
+      tags:
+      - Links
   /v1/links/shorten:
     post:
       consumes:

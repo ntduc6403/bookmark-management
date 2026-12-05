@@ -10,6 +10,10 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+var (
+	UrlNotFound = errors.New("url not found")
+)
+
 const (
 	urlCodeLength = 7
 	defaultURLExp = 24 * time.Hour
@@ -18,6 +22,7 @@ const (
 //go:generate mockery --name ShortenUrl -- filename shortenurl.go
 type ShortenUrl interface {
 	ShortenUrl(ctx context.Context, url string, expTime int) (string, error)
+	GetURL(ctx context.Context, code string) (string, error)
 }
 
 type shortenUrl struct {
@@ -59,4 +64,17 @@ func (s *shortenUrl) ShortenUrl(ctx context.Context, url string, expTime int) (s
 		return " ", err
 	}
 	return urlCode, nil
+}
+
+func (s *shortenUrl) GetURL(ctx context.Context, code string) (string, error) {
+	url, err := s.repo.GetURL(ctx, code)
+
+	if err != nil {
+		if errors.Is(err, redis.Nil) {
+			return "", UrlNotFound
+		}
+		return "", err
+	}
+
+	return url, nil
 }

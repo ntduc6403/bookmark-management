@@ -1,0 +1,7 @@
+# settings.json
+.vscode/
+
+#  test coverage
+coverage.html
+coverage.out
+coverage.tmp
